@@ -31,3 +31,6 @@ GitHub Actions workflow Windows x64 paketi üretir, test eder ve SHA-256 dosyas�
 
 ## Gizlilik ve sınırlar
 Uygulama yerel olarak çalışır. Tarama yalnızca kullanıcı açıkça başlatırsa gerçekleşir ve durdurulabilir. Rapor önizlemesini kullanıcı görür; ayrı bir Kaydet eylemi olmadan rapor oluşturulmaz ve uygulama kendi başına hiçbir veriyi göndermez. İsteğe bağlı rapor paylaşımı kullanıcının kararıdır. Bu araç cihazınıza veya hesabınıza uzaktan erişim sağlamaz; yönetici yetkisi gerektirmez. Başka birinin cihazında onun bilgilendirilmiş onayı olmadan kullanılmamalıdır.
+
+## Microsoft Store hazırlığı
+Store için `packaging/store_pack.py` dosyası MSIX staging yapısı üretir. Geliştirici hesabından alınan resmi Package Identity Name, Publisher ve PublisherDisplayName değerleri gerekir. `.github/workflows/msix.yml` manuel girişlerle paket üretir; normal push'ta sadece doğrulama kimliğiyle deneme paketi oluşturur. İmzasız doğrulama paketini son kullanıcılara dağıtmayın; Store inceleme ve imzalama yapmalıdır. [Gizlilik açıklaması](PRIVACY.md).
