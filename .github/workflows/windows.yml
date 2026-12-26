@@ -1,0 +1,37 @@
+name: Windows preview build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Test local scanner and scope
+        run: python -m unittest discover -s tests -v
+      - name: Install pinned packager
+        run: python -m pip install PyInstaller==6.22.3
+      - name: Package preview (unsigned, non-admin)
+        run: python -m PyInstaller --noconfirm --clean --windowed --onefile --name FuyaCheck-preview --add-data "signatures.json;." app.py
+      - name: Smoke-test packaged UI and create checksum
+        shell: pwsh
+        run: |
+          $p=Start-Process -FilePath "dist/FuyaCheck-preview.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if($p.ExitCode -ne 0){throw "Preview failed to start"}
+          $hash=(Get-FileHash "dist/FuyaCheck-preview.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  FuyaCheck-preview.exe" | Set-Content -Encoding ascii "dist/SHA256SUMS.txt"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: FuyaCheck-Windows-x64-preview
+          path: |
+            dist/FuyaCheck-preview.exe
+            dist/SHA256SUMS.txt
+          retention-days: 14
