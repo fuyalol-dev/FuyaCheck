@@ -85,14 +85,14 @@ class FuyaCheck:
         self.status_label=self.label(actions,size=10,color=MUTED);self.status_label.configure(textvariable=self.status);self.status_label.pack(side="right",padx=12)
         ttk.Progressbar(scanbox,style="Fuya.Horizontal.TProgressbar",variable=self.percent,maximum=100).pack(fill="x",pady=(8,5))
         self.label(scanbox,"Yerel tarama: Minecraft profilleri, JAR sınıfları, İndirilenler ve erişilebilir sabit diskler; açık Minecraft işlem göstergeleri.",9,MUTED,wraplength=1040).pack(anchor="w")
-        self.label(scanbox,"Başlatarak izin verirsin. Sistem, özel belge içerikleri ve diğer kullanıcılar atlanır. Veri gönderilmez; dosyalar değiştirilmez.",9,MUTED,wraplength=1040).pack(anchor="w",pady=(3,0))
+        self.label(scanbox,"Yalnızca kendi cihazında, gönüllü olarak başlat. Sistem, özel belge içerikleri ve diğer kullanıcılar atlanır. Veri gönderilmez; dosyalar değiştirilmez.",9,MUTED,wraplength=1040).pack(anchor="w",pady=(3,0))
         results=self.card(main,padx=12,pady=9);results.pack(fill="both",expand=True)
         topresult=tk.Frame(results,bg=PANEL);topresult.pack(fill="x")
         self.result_head=self.label(topresult,"Tarama bekleniyor",12,TEXT,True);self.result_head.pack(side="left",pady=(0,7))
-        self.label(topresult,"İsim eşleşmesi kesin kanıt değildir.",9,MUTED).pack(side="right")
+        self.label(topresult,"297 isim/varyasyon • Doğrulanmış hash kataloğu: boş • Eşleşme kesin kanıt değildir.",9,MUTED).pack(side="right")
         cards=tk.Frame(results,bg=PANEL);cards.pack(fill="x",pady=(0,9))
         self.view_buttons={}
-        self.view_labels={"matches":"Hile Eşleşmesi","modules":"Hile Modülleri","live":"Açık Hileler","coverage":"İncelenen JAR"}
+        self.view_labels={"matches":"Hile Eşleşmesi (bulgu)","modules":"Hile Modülleri (isim)","live":"Açık Hileler (isim)","coverage":"İncelenen JAR"}
         for i,(key,color) in enumerate([("matches",RED),("modules",AMBER),("live",BRIGHT),("coverage",GREEN)]):
             cards.grid_columnconfigure(i,weight=1,uniform="cards")
             b=tk.Button(cards,text=self.view_labels[key]+"   —",font=("Segoe UI",10,"bold"),
@@ -133,8 +133,8 @@ class FuyaCheck:
         self.set_table(("Hile / Modül","Kategori","Seviye","Kaynak","Açıklama"),(170,130,170,130,420),[])
         self.set_preview("Tarama tamamlanınca sonuçlar tabloda görünür. Veritabanı sekmesi tarama yapmadan da kullanılabilir.")
         footer=tk.Frame(self.root,bg=BG,padx=16,pady=6);footer.pack(fill="x")
-        self.label(footer,"Yerel kontrol   |   Açık kaynak   |   Otomatik ban yok",9,MUTED,False,BG).pack(side="left")
-        self.label(footer,"Raporlar yalnızca kullanıcı isterse kaydedilir.",9,MUTED,False,BG).pack(side="right")
+        self.label(footer,"Yerel ve gönüllü kontrol   |   Açık kaynak   |   Otomatik ban yok",9,MUTED,False,BG).pack(side="left")
+        self.label(footer,"Raporlar yalnızca kullanıcı isterse kaydedilir. Açık oyun isimleri kullanım kanıtı değildir.",9,MUTED,False,BG).pack(side="right")
 
     def select_category(self,category):
         self.show_view("catalog" if self.current_view=="catalog" else "modules",category)

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable
 import deep_scan
 
-VERSION = "0.3.1-preview"
+VERSION = "1.0.0"
 MAX_FILES = 600
 MAX_FILE = 128 * 1024 * 1024
 MAX_BYTES = 2 * 1024**3
