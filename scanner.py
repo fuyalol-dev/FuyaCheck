@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable
 import deep_scan
 
-VERSION = "0.2.1-preview"
+VERSION = "0.3.0-preview"
 MAX_FILES = 600
 MAX_FILE = 128 * 1024 * 1024
 MAX_BYTES = 2 * 1024**3
@@ -192,12 +192,32 @@ def archive_metadata(path: Path) -> tuple[list[str], list[str]]:
 
 # The script runs locally, only with separate consent. Raw command lines never enter Python or report.
 # It matches known Minecraft client main classes AND an exact selected --gameDir.
-# It returns only counts, generic startup-agent flags and loaded module counts.
+# It returns only counts and fixed known-client names, never arbitrary filenames.
 PS_SCAN = r"""
 $ErrorActionPreference='Stop'
 $root=[System.IO.Path]::GetFullPath($env:FUYACHECK_ROOT).TrimEnd('\')
 $auto=$env:FUYACHECK_AUTO -eq '1'
-$out=[ordered]@{status='ok';matched=0;agent_flag_count=0;module_lists_ok=0;module_lists_failed=0;nonstandard_module_count=0}
+$out=[ordered]@{status='ok';matched=0;agent_flag_count=0;module_lists_ok=0;module_lists_failed=0;nonstandard_module_count=0;named_indicators=@()}
+$catalog=@{}
+foreach($item in (ConvertFrom-Json $env:FUYACHECK_RUNTIME_NAMES)){
+ $catalog[$item.token]=$item.name
+}
+$found=@{}
+function Add-NameIndicator([string]$value,[string]$source){
+ try{
+  $base=[System.IO.Path]::GetFileNameWithoutExtension(($value -split '=',2)[0])
+  $base=$base -replace '(?i)(?:[-_ .]v?\d[\w. -]*)$',''
+  $token=($base -replace '[^a-zA-Z0-9]','').ToLowerInvariant()
+  if($catalog.ContainsKey($token)){
+   $name=$catalog[$token]
+   $key=$name+'|'+$source
+   if(-not $found.ContainsKey($key)){
+    $found[$key]=[ordered]@{name=$name;source=$source;count=0}
+   }
+   $found[$key]['count'] = [int]$found[$key]['count'] + 1
+  }
+ }catch{}
+}
 try {
  $java=Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='javaw.exe'"
  foreach($proc in $java) {
@@ -214,6 +234,15 @@ try {
   } catch {continue}
   $out.matched++
   if($line -match '(?i)(?:^|\s|")-(?:javaagent:|agentlib:|agentpath:)'){$out.agent_flag_count++}
+  foreach($a in [regex]::Matches($line,'(?i)(?:^|\s)"?-(?:javaagent|agentpath|agentlib):(?:"([^"]+)"|([^\s"]+))')){
+   $aValue=if($a.Groups[1].Success){$a.Groups[1].Value}else{$a.Groups[2].Value}
+   Add-NameIndicator $aValue 'startup_agent'
+  }
+  $classpath=[regex]::Match($line,'(?i)(?:^|\s)(?:-cp|-classpath|--class-path)\s+(?:"([^"]+)"|([^\s]+))')
+  if($classpath.Success){
+   $cp=if($classpath.Groups[1].Success){$classpath.Groups[1].Value}else{$classpath.Groups[2].Value}
+   foreach($part in ($cp -split ';')){Add-NameIndicator $part 'startup_classpath'}
+  }
   try {
    $p=Get-Process -Id $proc.ProcessId -ErrorAction Stop
    $javaHome=[System.IO.Path]::GetDirectoryName($p.Path)
@@ -221,6 +250,7 @@ try {
    $selected=$gamePath+'\'
    foreach($mod in $p.Modules){
     $f=$mod.FileName
+    if($f){Add-NameIndicator $f 'loaded_native_module'}
     if($f -and -not $f.StartsWith($system,[StringComparison]::OrdinalIgnoreCase) -and -not $f.StartsWith($javaHome+'\',[StringComparison]::OrdinalIgnoreCase) -and -not $f.StartsWith($selected,[StringComparison]::OrdinalIgnoreCase)){
       $out.nonstandard_module_count++
     }
@@ -230,7 +260,8 @@ try {
  }
  if($out.matched -eq 0){$out.status='not_found'}
 } catch {$out.status='unavailable'}
-$out | ConvertTo-Json -Compress
+$out.named_indicators=@($found.Values)
+$out | ConvertTo-Json -Compress -Depth 4
 """
 
 def inspect_process(root: Path, enabled: bool, automatic=False) -> dict:
@@ -245,6 +276,10 @@ def inspect_process(root: Path, enabled: bool, automatic=False) -> dict:
     env = dict(os.environ)
     env["FUYACHECK_ROOT"] = str(root)
     env["FUYACHECK_AUTO"] = "1" if automatic else "0"
+    # Static client-specific and distinctive cheat identifier vocabulary only.
+    runtime_catalog={token:name for token,(name,group) in deep_scan.CATALOG.items()
+                     if group=="Client" or (token not in deep_scan.AMBIGUOUS and group in ("Combat","Movement","Render/world"))}
+    env["FUYACHECK_RUNTIME_NAMES"]=json.dumps([{"token":k,"name":v} for k,v in runtime_catalog.items()])
     try:
         p = subprocess.run([str(ps), "-NoProfile", "-NonInteractive", "-Command", PS_SCAN],
                            capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -252,7 +287,15 @@ def inspect_process(root: Path, enabled: bool, automatic=False) -> dict:
         data = json.loads(p.stdout)
         if not isinstance(data, dict) or data.get("status") not in ("ok","not_found","unavailable"):
             return {"status":"unavailable"}
-        return {"status": data["status"], **{k:max(0,min(100000,int(data.get(k,0)))) for k in ("matched","agent_flag_count","module_lists_ok","module_lists_failed","nonstandard_module_count")}}
+        accepted={}; allowed_names=set(runtime_catalog.values())
+        for item in data.get("named_indicators",[])[:500]:
+            if not isinstance(item,dict):continue
+            name=item.get("name");source=item.get("source")
+            if name in allowed_names and source in ("startup_agent","startup_classpath","loaded_native_module"):
+                count=max(0,min(100000,int(item.get("count",0))))
+                if count:accepted[(name,source)]=count
+        return {"status": data["status"], **{k:max(0,min(100000,int(data.get(k,0)))) for k in ("matched","agent_flag_count","module_lists_ok","module_lists_failed","nonstandard_module_count")},
+                "named_indicators":[{"name":name,"source":source,"count":count} for (name,source),count in sorted(accepted.items())]}
     except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
         return {"status":"unavailable"}
 
@@ -449,7 +492,7 @@ def scan(root_text: str, process_opt_in: bool, progress=lambda *a:None, cancelle
         "heuristic_catalog_entries": len(deep_scan.CATALOG),
     }
     filename_review=bool(walk_stats["name_indicators"])
-    process_review = bool(proc.get("agent_flag_count",0) or proc.get("nonstandard_module_count",0))
+    process_review = bool(proc.get("agent_flag_count",0) or proc.get("nonstandard_module_count",0) or proc.get("named_indicators"))
     result = "known_signature" if known else "review" if review or process_review or filename_review else "unverified" if incomplete or unknown or not records or not rules else "no_verified_match"
     report = {
       "schema":1, "tool_version":VERSION, "created_utc":dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),

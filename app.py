@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from scanner import scan, VERSION
+from ui_results import index_report, match_lines, module_lines, runtime_lines, coverage_lines, CATEGORIES, CATEGORY_LABELS
 
 BG="#0A101D"; PANEL="#111C2E"; LINE="#233651"; TEXT="#F4F8FF"; MUTED="#A3B3CD"
 BLUE="#38BDF8"; BRIGHT="#60A5FA"; GREEN="#49D9AE"; AMBER="#F9C56B"; RED="#FF858E"
@@ -30,6 +31,8 @@ class FuyaCheck:
         self.cancelled=threading.Event()
         self.busy=False
         self.report=None
+        self.index=None
+        self.current_view="matches"
         self.status=tk.StringVar(value="Hazır • Tarama başlatılmadı")
         self.percent=tk.DoubleVar(value=0)
         self.style=ttk.Style(root); self.style.theme_use("clam")
@@ -78,14 +81,26 @@ class FuyaCheck:
         self.label(results,"03  •  Bulgular ve şeffaf rapor",15,TEXT,True).pack(anchor="w")
         self.result_head=self.label(results,"Henüz rapor yok",12,MUTED,True);self.result_head.pack(anchor="w",pady=(6,7))
         cards=tk.Frame(results,bg=PANEL);cards.pack(fill="x",pady=(0,8))
-        self.count_labels=[]
-        for i,(title,color) in enumerate([("İmza eşleşmesi",RED),("İnceleme",AMBER),("Bilinmiyor",BRIGHT),("Onaylı",GREEN)]):
+        self.view_buttons={}
+        self.view_labels={"matches":"Hile Eşleşmesi","modules":"Hile Modülleri","live":"Açık Hileler","coverage":"İncelenen JAR"}
+        for i,(key,color) in enumerate([("matches",RED),("modules",AMBER),("live",BRIGHT),("coverage",GREEN)]):
             cards.grid_columnconfigure(i,weight=1,uniform="cards")
-            c=tk.Frame(cards,bg="#0B1324",padx=10,pady=6,highlightbackground=LINE,highlightthickness=1);c.grid(row=0,column=i,sticky="nsew",padx=(0,5))
-            self.label(c,title,9,MUTED,bg="#0B1324").pack(anchor="w")
-            val=self.label(c,"—",19,color,True,bg="#0B1324");val.pack(anchor="w");self.count_labels.append(val)
+            b=tk.Button(cards,text=self.view_labels[key]+"\n—",font=("Segoe UI",12,"bold"),
+                        bg="#0B1324",fg=color,relief="flat",activebackground="#234C72",activeforeground=TEXT,
+                        borderwidth=0,highlightbackground=LINE,highlightthickness=1,padx=6,pady=8,
+                        command=lambda key=key:self.show_view(key),cursor="hand2",state="disabled")
+            b.grid(row=0,column=i,sticky="nsew",padx=(0,5));self.view_buttons[key]=b
+        nav=tk.Frame(results,bg=PANEL);nav.pack(fill="x",pady=(0,8))
+        self.category_buttons={}
+        for key in (None,*CATEGORIES):
+            b=tk.Button(nav,text="Tümü" if key is None else CATEGORY_LABELS[key],font=("Segoe UI",9,"bold"),
+                        bg="#24354C",fg=TEXT,activebackground="#1766A0",activeforeground=TEXT,relief="flat",
+                        borderwidth=0,padx=8,pady=6,command=lambda key=key:self.show_view("modules",key),state="disabled")
+            b.pack(side="left",padx=(0,4));self.category_buttons[key]=b
+        self.raw_button=self.button(nav,"Tam rapor",lambda:self.show_view("raw"),"ghost")
+        self.raw_button.pack(side="right");self.raw_button.configure(state="disabled")
         area=tk.Frame(results,bg=PANEL);area.pack(fill="both",expand=True)
-        self.preview=tk.Text(area,height=7,bg="#0B1324",fg="#CDD9EB",font=("Consolas",10),relief="flat",wrap="word",padx=10,pady=8,highlightbackground=LINE,highlightthickness=1)
+        self.preview=tk.Text(area,height=8,bg="#0B1324",fg="#CDD9EB",font=("Consolas",10),relief="flat",wrap="word",padx=10,pady=8,highlightbackground=LINE,highlightthickness=1)
         sb=tk.Scrollbar(area,command=self.preview.yview);self.preview.configure(yscrollcommand=sb.set)
         sb.pack(side="right",fill="y");self.preview.pack(side="left",fill="both",expand=True)
         self.set_preview("Rapor burada görünecek. Dosya yolları, hesap kimliği, işlem komut satırı, IP veya kişisel veriler rapora eklenmez. İmza bulunmaması hilesiz olduğunu kanıtlamaz.")
@@ -95,14 +110,24 @@ class FuyaCheck:
 
     def set_preview(self,text):
         self.preview.configure(state="normal")
-        self.preview.delete("1.0","end");self.preview.insert("1.0",text);self.preview.configure(state="disabled")
+        self.preview.delete("1.0","end");self.preview.insert("1.0",text)
+        for i,line in enumerate(text.splitlines(),1):
+            if line.startswith("•"):self.preview.tag_add("finding",f"{i}.0",f"{i}.end")
+            elif line and line==line.upper() and not line.startswith(" "):self.preview.tag_add("heading",f"{i}.0",f"{i}.end")
+        self.preview.tag_configure("finding",foreground=AMBER)
+        self.preview.tag_configure("heading",foreground=BLUE,font=("Consolas",10,"bold"))
+        self.preview.configure(state="disabled");self.preview.yview_moveto(0)
 
     def start(self):
         if self.busy:return
-        self.busy=True;self.report=None;self.cancelled.clear()
+        self.busy=True;self.report=None;self.index=None;self.cancelled.clear()
         self.start_btn.configure(state="disabled");self.cancel_btn.configure(state="normal");self.save_btn.configure(state="disabled")
         self.percent.set(0);self.pctlabel.configure(text="0%");self.result_head.configure(text="İnceleniyor…",fg=BLUE)
-        for label in self.count_labels:label.configure(text="—")
+        for key,button in self.view_buttons.items():
+            button.configure(text=self.view_labels[key]+"\n—",state="disabled",bg="#0B1324")
+        for key,button in self.category_buttons.items():
+            button.configure(text="Tümü" if key is None else CATEGORY_LABELS[key],state="disabled")
+        self.raw_button.configure(state="disabled")
         self.set_preview("Otomatik tarama devam ediyor. Sonuçlar sadece bu cihazda hazırlanıyor.")
         def worker():
             try:
@@ -135,31 +160,37 @@ class FuyaCheck:
         self.busy=False;self.start_btn.configure(state="normal");self.cancel_btn.configure(state="disabled")
 
     def render(self,r):
-        labels={"known_signature":("Bilinen imza eşleşmesi • Yetkili incelemesi",RED),"review":("İnceleme gerekli • Kesin hile kanıtı değil",AMBER),"unverified":("Sonuç sınırlı • Doğrulama gerekli",BRIGHT),"no_verified_match":("Katalogda eşleşme yok • Kesin temizlik kanıtı değil",GREEN)}
-        label,color=labels[r["classification"]];self.result_head.configure(text=label,fg=color)
-        for box,key in zip(self.count_labels,("known_signature","review","unclassified","approved")):
-            box.configure(text=str(r["counts"][key]))
+        label,color={"known_signature":("Doğrulanmış katalog eşleşmesi • Yetkili incelemesi",RED),
+                     "review":("Hile göstergeleri bulundu • İnceleme gerekli",AMBER),
+                     "unverified":("Sonuç sınırlı • Doğrulama gerekli",BRIGHT),
+                     "no_verified_match":("Doğrulanmış eşleşme yok • Kesin temizlik kanıtı değil",GREEN)}[r["classification"]]
+        self.result_head.configure(text=label,fg=color)
+        self.report=r;self.index=index_report(r)
+        counts={"matches":self.index["matches"],"modules":self.index["module_count"],
+                "live":self.index["live_count"],"coverage":r["coverage"]["files_scanned"]}
+        for key,button in self.view_buttons.items():
+            button.configure(text=f"{self.view_labels[key]}\n{counts[key]}",state="normal")
+        for key,b in self.category_buttons.items():
+            title="Tümü" if key is None else CATEGORY_LABELS[key]
+            count=self.index["module_count"] if key is None else len(self.index["modules"].get(key,{}))
+            b.configure(text=f"{title} ({count})",state="normal")
+        self.raw_button.configure(state="normal")
         self.status.set("Tamamlandı • Hiçbir veri gönderilmedi");self.percent.set(100);self.pctlabel.configure(text="100%")
-        deep=r.get("deep_scan",{})
-        lines=[f"DERİN JAR ANALİZİ  |  {deep.get('heuristic_catalog_entries',0)} modül/istemci göstergesi",
-               f"{r['coverage']['local_entries_examined']} dosya/dizin adı • {r['coverage']['game_profiles_found']} profil",
-               f"{r['coverage']['files_scanned']} ilgili JAR • {deep.get('class_entries',0)} sınıf • {deep.get('nested_archives',0)} gömülü JAR",
-               f"{deep.get('distinct_module_indicators',0)} farklı isim göstergesi • {deep.get('skipped_entries',0)} atlanan arşiv öğesi",
-               "Kapsam sınırlı: evet" if r["coverage"]["incomplete"] else "Tarama sınırları içinde tamamlandı",
-               "", "HİLE GÖSTERGELERİ (tek başına kesin kanıt değildir)"]
-        for jar in r["jars"]:
-            for item in jar.get("deep_scan",{}).get("findings",[]):
-                source=", ".join(f"{key}: {value}" for key,value in item["evidence"].items())
-                level="İSİM EŞLEŞMESİ" if item.get("confidence")=="identifier_only" else "BAĞLAMSAL GÖSTERGE"
-                lines.append(f"• {item['module']} [{item['category']}] | {level} | {source} | JAR {jar['sha256'][:12]}")
-        for jar in r["jars"]:
-            for name in jar.get("deep_scan",{}).get("client_name_indicators",[]):
-                lines.append(f"• {name} [İstemci adı] | JAR {jar['sha256'][:12]}")
-        for name,count in r.get("client_filename_indicators",{}).items():
-            lines.append(f"• {name} [Dosya adı göstergesi] | {count} eşleşme; dosya içeriği okunmadı")
-        if not deep.get("distinct_module_indicators",0) and not r.get("client_filename_indicators"):lines.append("Modül adı eşleşmesi yok; bu, hilesiz olduğunun kanıtı değildir.")
-        lines.extend(["","TAM RAPOR",json.dumps(r,ensure_ascii=False,indent=2)])
-        self.set_preview("\n".join(lines));self.save_btn.configure(state="normal")
+        self.show_view("matches");self.save_btn.configure(state="normal")
+
+    def show_view(self,key,category=None):
+        if not self.index or not self.report:return
+        self.current_view=key;self.current_category=category
+        for name,button in self.view_buttons.items():
+            button.configure(bg="#193B56" if key==name else "#0B1324")
+        for name,button in self.category_buttons.items():
+            button.configure(bg="#1766A0" if key=="modules" and category==name else "#24354C")
+        if key=="matches":lines=match_lines(self.index)
+        elif key=="modules":lines=module_lines(self.index,category)
+        elif key=="live":lines=runtime_lines(self.index)
+        elif key=="coverage":lines=coverage_lines(self.report)
+        else:lines=json.dumps(self.report,ensure_ascii=False,indent=2).splitlines()
+        self.set_preview("\n".join(lines))
 
     def save(self):
         if self.report is None:return
@@ -176,5 +207,20 @@ if __name__=="__main__":
     root=tk.Tk()
     app=FuyaCheck(root)
     if "--smoke-test" in sys.argv:
+        # Synthetic data only: exercise actual card/category actions in packaged Windows UI.
+        fixture={"classification":"review","coverage":{"files_scanned":1},"jars":[{"sha256":"a"*64,"verdict":"review","signals":["module_identifier_match"],"mod_ids":[],
+                 "deep_scan":{"findings":[{"module":"KillAura","category":"Combat","confidence":"contextual_indicator","evidence":{"class_name":1}},
+                                          {"module":"Fly","category":"Movement","confidence":"identifier_only","evidence":{"generic_constant_pool":1}}]}}],
+                 "process":{"status":"ok","matched":1,"named_indicators":[{"name":"MeteorClient","source":"startup_agent","count":1}]}}
+        app.render(fixture)
+        assert "Hile Eşleşmesi" in app.view_buttons["matches"].cget("text")
+        assert "KillAura" in app.preview.get("1.0","end")
+        app.view_buttons["modules"].invoke()
+        app.category_buttons["Movement"].invoke()
+        assert "Fly" in app.preview.get("1.0","end") and "KillAura" not in app.preview.get("1.0","end")
+        app.category_buttons["Combat"].invoke()
+        assert "KillAura" in app.preview.get("1.0","end") and "Fly" not in app.preview.get("1.0","end")
+        app.view_buttons["live"].invoke()
+        assert "MeteorClient" in app.preview.get("1.0","end") and "KillAura" not in app.preview.get("1.0","end")
         root.after(150,root.destroy)
     root.mainloop()
