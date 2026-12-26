@@ -10,7 +10,7 @@ FuyaMC için oyuncu onayıyla çalışan, şeffaf ve salt okunur bir Windows kon
 - Özel dosya adları, mutlak yollar, oyuncu hesabı, IP, ham komut satırı ya da rastgele sınıf metni raporda yer almaz. Yalnızca sabit modül/istemci göstergesi, ilgili JAR hash'i, mod kimlikleri, kapsam ve sayılar raporlanır.
 
 ## Nasıl çalıştırılır?
-Python 3.12+ (Tk dahil) yüklü Windows bilgisayarda `python app.py` çalıştırın. Kapsamı okuyup **Onayla ve taramayı başlat** düğmesine basın. Klasör seçimi gerekmez. İptal her zaman mümkündür. Tarama tamamlandığında Hile Eşleşmesi, Hile Modülleri (Combat, Movement, Render/World, Utility, İstemciler), Açık Hileler ve İncelenen JAR tıklanabilir kartlarında bulgular ve kapsam görünür; sadece Kaydet düğmesi kullanıldığında JSON dosyası oluşturulur.
+Python 3.12+ (Tk dahil) yüklü Windows bilgisayarda `python app.py` çalıştırın. Kapsamı okuyup **Onayla ve taramayı başlat** düğmesine basın. Klasör seçimi gerekmez. İptal her zaman mümkündür. Tarama tamamlandığında Hile Eşleşmesi, Hile Modülleri (Combat, Movement, Render/World, Utility, İstemciler), Açık Hileler ve İncelenen JAR tıklanabilir kontrollerinde, aranabilir kompakt sonuç tablolarında bulgular ve kapsam görünür; Veritabanı sekmesi statik isim/desen kataloğunu da listeler; sadece Kaydet düğmesi kullanıldığında JSON dosyası oluşturulur.
 
 İnternet bağlantısı, yönetici yetkisi, otomatik gönderim, dosya çıkarma/silme, kayıt defteri değiştirme ve süreçlere yazma yoktur. Süre, dosya sayısı, arşiv açılmış boyut, dizin ve iç arşiv derinliği sınırları bulunur. Bu nedenle tüm diskin tarandığı veya tüm hilelerin bulunabildiği garanti edilmez. Erişilemeyen ve atlanan kapsam ayrıca belirtilir.
 
