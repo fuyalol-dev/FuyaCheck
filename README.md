@@ -3,24 +3,24 @@
 FuyaMC için oyuncu onayıyla çalışan, şeffaf ve salt okunur bir Windows kontrol aracı. Bu dağıtım **deneme sürümüdür**; üretimde ban veya yaptırım motoru olarak kullanılmamalı.
 
 ## Ne yapar?
-- Kullanıcı tarafından seçilen Minecraft klasöründe sadece `mods` ve `versions` altındaki JAR'ları sınırlı derinlikte inceler.
-- SHA-256, Fabric/Quilt/Forge/NeoForge mod kimlikleri, arşiv doğruluğu ve Java agent manifest işaretlerini yerel olarak raporlar.
-- Ayrı onay verilirse Windows'ta yalnızca seçili `--gameDir` ile eşleşen, tanınan Minecraft Java istemcilerinin JVM agent işareti ve modül sayıları hakkında kaba göstergeler toplar. Ham komut satırı Python'a aktarılmaz veya saklanmaz. Başka işlemlerin modülleri incelenmez.
-- Dosya isimleri, mutlak yollar, oyuncu hesabı, IP ve ham komut satırı raporda yer almaz.
-- Kapsam, bulunamayan/atlanmış öğeler ve katalog sürümü raporda belirtilir.
+- Tek tuşla bilinen Minecraft launcher profillerini, İndirilenler, Masaüstü, mevcut kullanıcı klasörü ve erişilebilir yerel sabit disklerde JAR uzantılı dosyaları arar. Sistem, diğer kullanıcı, tarayıcı ve bazı özel/cache klasörleri, ağ sürücüleri, symlink ve junction'lar atlanır.
+- JAR'ları **çalıştırmadan veya çıkarmadan** Java sınıf adları, sabit havuzundaki sınırlı ASCII tanımlayıcıları, mod metadata ve modül kaynak tanımlayıcıları ve sınırlı derinlikte gömülü JAR'lar açısından inceler. 139 civarında modül/istemci göstergesi vardır (KillAura, AimAssist, ElytraTarget, AutoCrystal, Meteor, Anubis, Nursultan vb.).
+- Bilinen istemci adı taşıyan JAR/EXE/DLL/ZIP/7Z/RAR dosyalarını isim göstergesi olarak işaretler. JAR dışındaki dosyaların içeriğini açmaz. Minecraft ile ilgisi veya şüpheli işareti olmayan JAR rapordan çıkarılır; rastgele metin veya özel dosya içeriği rapora yazılmaz.
+- Açık Minecraft Java işlemlerinin JVM agent işareti ve modül sayılarını, tanınmış Minecraft ana sınıfı ve oyun klasörü eşleşmesiyle kontrol eder. Başka işlemlerin modülleri veya ham komut satırları raporlanmaz.
+- Özel dosya adları, mutlak yollar, oyuncu hesabı, IP, ham komut satırı ya da rastgele sınıf metni raporda yer almaz. Yalnızca sabit modül/istemci göstergesi, ilgili JAR hash'i, mod kimlikleri, kapsam ve sayılar raporlanır.
 
 ## Nasıl çalıştırılır?
-Python 3.12+ (Tk dahil) yüklü bir Windows bilgisayarda `python app.py` çalıştırın. Oyun klasörünü seçip dosya kontrolü kutusunu, isterseniz açık işlem kontrolü kutusunu onaylayın. Tarama tamamlandıktan sonra rapor ekranda gösterilir. **Sadece kullanıcı açıkça Kaydet düğmesini seçerse** JSON dosyası oluşur.
+Python 3.12+ (Tk dahil) yüklü Windows bilgisayarda `python app.py` çalıştırın. Kapsamı okuyup **Onayla ve taramayı başlat** düğmesine basın. Klasör seçimi gerekmez. İptal her zaman mümkündür. Tarama tamamlandığında bulgular ve kapsam ekranda görünür; sadece Kaydet düğmesi kullanıldığında JSON dosyası oluşturulur.
 
-Program internet bağlantısı kurmaz, arka planda kendiliğinden tarama başlatmaz, yönetici yetkisi istemez, kayıt defterini değiştirmez, süreçlere yazmaz ve hiçbir dosyayı silmez. Dizin bağlantıları/junction'lar geçilmez. Dosya boyutu, toplam boyut, sayı ve süre sınırları vardır.
+İnternet bağlantısı, yönetici yetkisi, otomatik gönderim, dosya çıkarma/silme, kayıt defteri değiştirme ve süreçlere yazma yoktur. Süre, dosya sayısı, arşiv açılmış boyut, dizin ve iç arşiv derinliği sınırları bulunur. Bu nedenle tüm diskin tarandığı veya tüm hilelerin bulunabildiği garanti edilmez. Erişilemeyen ve atlanan kapsam ayrıca belirtilir.
 
 ## Sonuçların yorumu
 - `known_signature`: yalnızca doğrulanmış SHA-256 kataloğunda eşleşme; yetkili incelemesi gerektirir.
-- `review`: örneğin bilinen bir mod kimliği, agent manifest işareti, erişilemeyen JAR veya alışılmadık modül sayısı. Overlay, performans aracı veya meşru mod aynı işaretleri verebilir.
+- `review`: örneğin bilinen modül adı, sınıf sabit havuzunda eşleşme, istemci adı, agent manifest işareti, erişilemeyen JAR veya alışılmadık modül sayısı. Overlay, performans aracı veya meşru mod aynı işaretleri verebilir.
 - `unverified`: katalog boş, kimlik eşleşmiyor veya tarama kapsamı sınırlı.
 - `no_verified_match`: incelenen kapsamda doğrulanmış hile imzası yok; hilesiz olduğunu kanıtlamaz.
 
-`signatures.json` kataloğu bu prototipte **boş** başlar. Her gerçek hash doğrulanmış bir kaynakla, yeniden inceleme ve itiraz süreciyle kataloglanmalıdır. Ad/metadata tek başına kesin kanıt değildir. Katalog örnek test dosyaları üretim imzaları değildir. Yalnızca mevcut JVM başlangıç işaretleri ve normal modül listeleri kontrol edilir; manuel eşlenmiş kod, çalışan/çıkmış geçmiş işlemler veya tamamen bellek içi değişiklikler tespit garantisine dahil değildir. Yerel JSON değiştirilebilir; otomatik yaptırım için kullanılmamalıdır.
+`signatures.json` kataloğu bu prototipte **boş** başlar. Her gerçek hash doğrulanmış bir kaynakla, yeniden inceleme ve itiraz süreciyle kataloglanmalıdır. Ad, sınıf veya sabit havuzu eşleşmesi tek başına kesin kanıt değildir; yeniden adlandırma, gizleme, şifreleme veya bellek içi yüklemeler tespiti engelleyebilir. Katalog örnek test dosyaları üretim imzaları değildir. Yalnızca mevcut JVM başlangıç işaretleri ve normal modül listeleri kontrol edilir; manuel eşlenmiş kod, çalışan/çıkmış geçmiş işlemler veya tamamen bellek içi değişiklikler tespit garantisine dahil değildir. Yerel JSON değiştirilebilir; otomatik yaptırım için kullanılmamalıdır.
 
 ## Derleme
 - Yerel test: `python -m unittest discover -s tests -v`

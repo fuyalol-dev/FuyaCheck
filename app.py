@@ -8,7 +8,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from scanner import scan, validate_root, VERSION
+from scanner import scan, VERSION
 
 BG="#0A101D"; PANEL="#111C2E"; LINE="#233651"; TEXT="#F4F8FF"; MUTED="#A3B3CD"
 BLUE="#38BDF8"; BRIGHT="#60A5FA"; GREEN="#49D9AE"; AMBER="#F9C56B"; RED="#FF858E"
@@ -26,9 +26,6 @@ class FuyaCheck:
         root.minsize(820,660)
         root.configure(bg=BG)
         root.protocol("WM_DELETE_WINDOW", self.close)
-        self.folder=tk.StringVar(value=default_folder())
-        self.consent=tk.BooleanVar(value=False)
-        self.proc=tk.BooleanVar(value=False)
         self.events=queue.Queue()
         self.cancelled=threading.Event()
         self.busy=False
@@ -62,17 +59,11 @@ class FuyaCheck:
         self.label(top,"YEREL TARAMA  •  "+VERSION,10,GREEN,True,BG).pack(side="right")
         main=tk.Frame(self.root,bg=BG,padx=24);main.pack(fill="both",expand=True)
         hero=self.card(main);hero.pack(fill="x",pady=(0,12))
-        self.label(hero,"01  •  Minecraft kontrolü",16,TEXT,True).pack(anchor="w")
-        self.label(hero,"Yalnızca seçtiğin oyun klasörünü ve izin verirsen ilgili açık Minecraft işlemini inceler.",10,MUTED).pack(anchor="w",pady=(5,10))
-        row=tk.Frame(hero,bg=PANEL);row.pack(fill="x")
-        ent=tk.Entry(row,textvariable=self.folder,bg="#0B1324",fg=TEXT,insertbackground=TEXT,relief="flat",font=("Segoe UI",11),highlightbackground=LINE,highlightthickness=1)
-        ent.pack(side="left",fill="x",expand=True,ipady=10,padx=(0,8))
-        self.button(row,"Klasör seç",self.choose,"secondary").pack(side="right")
-        chk=tk.Checkbutton(hero,variable=self.consent,text="Seçili Minecraft klasöründeki mods / versions JAR dosyalarının okunmasına izin veriyorum.",bg=PANEL,fg=TEXT,selectcolor="#20334A",activebackground=PANEL,activeforeground=TEXT,anchor="w",font=("Segoe UI",10),wraplength=870)
-        chk.pack(anchor="w",pady=(10,0));self.consent_checkbox=chk
-        chk2=tk.Checkbutton(hero,variable=self.proc,text="İsteğe bağlı: Bu klasöre ait açık Minecraft işleminin JVM agent işaretlerini ve modül sayılarını kontrol et.",bg=PANEL,fg=MUTED,selectcolor="#20334A",activebackground=PANEL,activeforeground=TEXT,anchor="w",font=("Segoe UI",10),wraplength=870)
-        chk2.pack(anchor="w",pady=(3,0));self.proc_checkbox=chk2
-        self.label(hero,"Belgeler, sohbetler, hesap dosyaları, şifreler, tarayıcılar ve diğer işlemler taranmaz. Rapor otomatik gönderilmez.",9,GREEN,False,wraplength=875).pack(anchor="w",pady=(9,0))
+        self.label(hero,"01  •  Tek tuşla otomatik Minecraft taraması",16,TEXT,True).pack(anchor="w")
+        self.label(hero,"Minecraft profilleri, İndirilenler, Masaüstü ve erişilebilir yerel sabit disklerde JAR'lar otomatik aranır.",11,TEXT,wraplength=930).pack(anchor="w",pady=(7,5))
+        self.label(hero,"JAR sınıfları, gömülü arşivler, modül ve bilinen istemci adları incelenir. Açık Minecraft işlemindeki agent ve modül göstergeleri kontrol edilir.",10,MUTED,wraplength=930).pack(anchor="w",pady=(0,5))
+        self.label(hero,"Diğer kullanıcılar, sistem ve tarayıcı klasörleri, özel belge içerikleri, ağ diskleri ve bağlantılar atlanır. Rapor yalnızca sabit göstergeler ve ilgili JAR özeti içerir; otomatik gönderim ve ban yok.",10,GREEN,wraplength=930).pack(anchor="w",pady=(0,5))
+        self.label(hero,"Aşağıdaki düğmeye basarak bu yerel ve salt okunur taramaya izin verirsin. İstediğin an iptal edebilirsin.",10,AMBER,wraplength=930).pack(anchor="w")
         scanbox=self.card(main);scanbox.pack(fill="x",pady=(0,12))
         self.label(scanbox,"02  •  Tarama durumu",15,TEXT,True).pack(anchor="w")
         pr=tk.Frame(scanbox,bg=PANEL);pr.pack(fill="x",pady=(7,6))
@@ -80,7 +71,7 @@ class FuyaCheck:
         self.pctlabel=self.label(pr,"0%",10,BLUE,True);self.pctlabel.pack(side="right")
         ttk.Progressbar(scanbox,style="Fuya.Horizontal.TProgressbar",variable=self.percent,maximum=100).pack(fill="x",pady=(0,10))
         buttons=tk.Frame(scanbox,bg=PANEL);buttons.pack(fill="x")
-        self.start_btn=self.button(buttons,"Taramayı başlat",self.start);self.start_btn.pack(side="left")
+        self.start_btn=self.button(buttons,"Onayla ve taramayı başlat",self.start);self.start_btn.pack(side="left")
         self.cancel_btn=self.button(buttons,"İptal",self.cancel,"secondary");self.cancel_btn.pack(side="left",padx=8);self.cancel_btn.configure(state="disabled")
         self.save_btn=self.button(buttons,"Raporu kaydet (JSON)",self.save,"secondary");self.save_btn.pack(side="right");self.save_btn.configure(state="disabled")
         results=self.card(main);results.pack(fill="both",expand=True,pady=(0,12))
@@ -106,30 +97,19 @@ class FuyaCheck:
         self.preview.configure(state="normal")
         self.preview.delete("1.0","end");self.preview.insert("1.0",text);self.preview.configure(state="disabled")
 
-    def choose(self):
-        if self.busy:return
-        folder=filedialog.askdirectory(title="Minecraft oyun klasörünü seç",initialdir=self.folder.get() if Path(self.folder.get()).is_dir() else str(Path.home()))
-        if folder:self.folder.set(folder)
-
     def start(self):
         if self.busy:return
-        if not self.consent.get():
-            messagebox.showinfo("Onay gerekli","Taramaya başlamadan önce dosya kontrolü için izin kutusunu işaretle.");return
-        try: root=validate_root(self.folder.get())
-        except (ValueError,OSError) as e:
-            messagebox.showerror("Klasör seçimi",str(e));return
         self.busy=True;self.report=None;self.cancelled.clear()
-        self.start_btn.configure(state="disabled");self.cancel_btn.configure(state="normal");self.save_btn.configure(state="disabled");self.consent_checkbox.configure(state="disabled");self.proc_checkbox.configure(state="disabled")
-        process_enabled=bool(self.proc.get())
+        self.start_btn.configure(state="disabled");self.cancel_btn.configure(state="normal");self.save_btn.configure(state="disabled")
         self.percent.set(0);self.pctlabel.configure(text="0%");self.result_head.configure(text="İnceleniyor…",fg=BLUE)
         for label in self.count_labels:label.configure(text="—")
-        self.set_preview("Tarama devam ediyor. Sonuçlar sadece bu cihazda hazırlanıyor.")
+        self.set_preview("Otomatik tarama devam ediyor. Sonuçlar sadece bu cihazda hazırlanıyor.")
         def worker():
             try:
-                result=scan(str(root),process_enabled,lambda msg,p:self.events.put(("progress",msg,p)),self.cancelled.is_set)
+                result=scan(None,True,lambda msg,p:self.events.put(("progress",msg,p)),self.cancelled.is_set,automatic=True)
                 self.events.put(("done",result))
             except Exception:
-                self.events.put(("error","Tarama tamamlanamadı. Dosya kapsamı veya erişim kısıtını kontrol et."))
+                self.events.put(("error","Tarama tamamlanamadı. Erişim kısıtını kontrol et."))
         threading.Thread(target=worker,daemon=True).start()
 
     def cancel(self):
@@ -152,7 +132,7 @@ class FuyaCheck:
         self.root.after(100,self.poll)
 
     def finish(self):
-        self.busy=False;self.start_btn.configure(state="normal");self.cancel_btn.configure(state="disabled");self.consent_checkbox.configure(state="normal");self.proc_checkbox.configure(state="normal")
+        self.busy=False;self.start_btn.configure(state="normal");self.cancel_btn.configure(state="disabled")
 
     def render(self,r):
         labels={"known_signature":("Bilinen imza eşleşmesi • Yetkili incelemesi",RED),"review":("İnceleme gerekli • Kesin hile kanıtı değil",AMBER),"unverified":("Sonuç sınırlı • Doğrulama gerekli",BRIGHT),"no_verified_match":("Katalogda eşleşme yok • Kesin temizlik kanıtı değil",GREEN)}
@@ -160,7 +140,25 @@ class FuyaCheck:
         for box,key in zip(self.count_labels,("known_signature","review","unclassified","approved")):
             box.configure(text=str(r["counts"][key]))
         self.status.set("Tamamlandı • Hiçbir veri gönderilmedi");self.percent.set(100);self.pctlabel.configure(text="100%")
-        self.set_preview(json.dumps(r,ensure_ascii=False,indent=2));self.save_btn.configure(state="normal")
+        deep=r.get("deep_scan",{})
+        lines=[f"DERİN JAR ANALİZİ  |  {deep.get('heuristic_catalog_entries',0)} modül/istemci göstergesi",
+               f"{r['coverage']['local_entries_examined']} dosya/dizin adı • {r['coverage']['game_profiles_found']} profil",
+               f"{r['coverage']['files_scanned']} ilgili JAR • {deep.get('class_entries',0)} sınıf • {deep.get('nested_archives',0)} gömülü JAR",
+               f"{deep.get('distinct_module_indicators',0)} farklı isim göstergesi • {deep.get('skipped_entries',0)} atlanan arşiv öğesi",
+               "Kapsam sınırlı: evet" if r["coverage"]["incomplete"] else "Tarama sınırları içinde tamamlandı",
+               "", "ŞÜPHELİ İŞARETLER (kesin hile kanıtı değildir)"]
+        for jar in r["jars"]:
+            for item in jar.get("deep_scan",{}).get("findings",[]):
+                source=", ".join(f"{key}: {value}" for key,value in item["evidence"].items())
+                lines.append(f"• {item['module']} [{item['category']}] | {source} | JAR {jar['sha256'][:12]}")
+        for jar in r["jars"]:
+            for name in jar.get("deep_scan",{}).get("client_name_indicators",[]):
+                lines.append(f"• {name} [İstemci adı] | JAR {jar['sha256'][:12]}")
+        for name,count in r.get("client_filename_indicators",{}).items():
+            lines.append(f"• {name} [Dosya adı göstergesi] | {count} eşleşme; dosya içeriği okunmadı")
+        if not deep.get("distinct_module_indicators",0) and not r.get("client_filename_indicators"):lines.append("Modül adı eşleşmesi yok; bu, hilesiz olduğunun kanıtı değildir.")
+        lines.extend(["","TAM RAPOR",json.dumps(r,ensure_ascii=False,indent=2)])
+        self.set_preview("\n".join(lines));self.save_btn.configure(state="normal")
 
     def save(self):
         if self.report is None:return
