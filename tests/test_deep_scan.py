@@ -47,11 +47,34 @@ class DeepTests(unittest.TestCase):
         r=scanner.scan(str(self.game),False)
         self.assertEqual(r["deep_scan"]["nested_archives"],1)
         self.assertEqual(r["deep_scan"]["distinct_module_indicators"],4)
-    def test_ambiguous_normal_terms_not_flagged(self):
+    def test_ambiguous_normal_terms_are_weak_in_mod_scope(self):
         self.write(self.game/"mods"/"ordinary.jar",{"app/Timer.class":fake_class("speed","flight","timer","waterfall","cat")})
         r=scanner.scan(str(self.game),False)
+        fs={f["module"]:f["confidence"] for f in r["jars"][0]["deep_scan"]["findings"]}
+        self.assertEqual(fs,{"Flight":"identifier_only","Speed":"identifier_only","Timer":"identifier_only"})
+        self.assertEqual(r["classification"],"review")
+        self.assertEqual(r["counts"]["known_signature"],0)
+    def test_requested_indicators_and_aliases(self):
+        path=self.game/"mods"/"unknown.jar"
+        self.write(path,{"a/B.class":fake_class("Speed","Flight","Fly","XRay","ESP","BlockESP","Stash ESP","stash_finder","Kill Aura","Aura"),
+                         "client/modules/ModuleSpeed.class":fake_class("ModuleFlight"),
+                         "client/features/AuraModule.class":fake_class("Meteor","NoRender","Fullbright")})
+        r=scanner.scan(str(self.game),False)
+        found={f["module"]:f["confidence"] for f in r["jars"][0]["deep_scan"]["findings"]}
+        for key in ("Speed","Flight","Fly","XRay","ESP","BlockESP","StashESP","StashFinder","KillAura","Aura","Meteor","NoRender","Fullbright"):
+            self.assertIn(key,found)
+        self.assertEqual(found["Speed"],"contextual_indicator")
+        self.assertEqual(found["Fly"],"identifier_only")
+        self.assertEqual(found["StashESP"],"contextual_indicator")
+        self.assertEqual(r["counts"]["known_signature"],0)
+    def test_bare_generic_names_do_not_create_unrelated_jar_report(self):
+        path=self.root/"company.jar"
+        self.write(path,{"company/Speed.class":fake_class("speed","flight","aura","timer","reach","fullbright")})
+        with patch.object(scanner,"discover_game_roots",return_value=[]):
+            r=scanner.scan(None,False,automatic=True,search_roots=[self.root])
+        self.assertEqual(r["coverage"]["files_scanned"],0)
+        self.assertEqual(r["coverage"]["unrelated_jars_omitted"],1)
         self.assertEqual(r["deep_scan"]["distinct_module_indicators"],0)
-        self.assertEqual(r["classification"],"unverified")
     def test_incomplete_budget(self):
         self.write(self.game/"mods"/"huge.jar",{"app/Foo.class":fake_class("KillAura")})
         with patch.object(deep_scan,"MAX_CLASS",10):

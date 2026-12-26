@@ -146,11 +146,12 @@ class FuyaCheck:
                f"{r['coverage']['files_scanned']} ilgili JAR • {deep.get('class_entries',0)} sınıf • {deep.get('nested_archives',0)} gömülü JAR",
                f"{deep.get('distinct_module_indicators',0)} farklı isim göstergesi • {deep.get('skipped_entries',0)} atlanan arşiv öğesi",
                "Kapsam sınırlı: evet" if r["coverage"]["incomplete"] else "Tarama sınırları içinde tamamlandı",
-               "", "ŞÜPHELİ İŞARETLER (kesin hile kanıtı değildir)"]
+               "", "HİLE GÖSTERGELERİ (tek başına kesin kanıt değildir)"]
         for jar in r["jars"]:
             for item in jar.get("deep_scan",{}).get("findings",[]):
                 source=", ".join(f"{key}: {value}" for key,value in item["evidence"].items())
-                lines.append(f"• {item['module']} [{item['category']}] | {source} | JAR {jar['sha256'][:12]}")
+                level="İSİM EŞLEŞMESİ" if item.get("confidence")=="identifier_only" else "BAĞLAMSAL GÖSTERGE"
+                lines.append(f"• {item['module']} [{item['category']}] | {level} | {source} | JAR {jar['sha256'][:12]}")
         for jar in r["jars"]:
             for name in jar.get("deep_scan",{}).get("client_name_indicators",[]):
                 lines.append(f"• {name} [İstemci adı] | JAR {jar['sha256'][:12]}")

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable
 import deep_scan
 
-VERSION = "0.2.0-preview"
+VERSION = "0.2.1-preview"
 MAX_FILES = 600
 MAX_FILE = 128 * 1024 * 1024
 MAX_BYTES = 2 * 1024**3
@@ -388,7 +388,7 @@ def scan(root_text: str, process_opt_in: bool, progress=lambda *a:None, cancelle
                 total += size
                 ids, cues = archive_metadata(path)
                 progress(f"{examined}. JAR • sınıflar ve gömülü arşivler", min(72,12+examined))
-                details = deep_scan.inspect(path, deep_budget)
+                details = deep_scan.inspect(path, deep_budget, game_scope=category=="mods")
                 name_hits=deep_scan.client_filename(path.name)
                 if name_hits:
                     cues.append("client_filename_indicator")
@@ -440,6 +440,7 @@ def scan(root_text: str, process_opt_in: bool, progress=lambda *a:None, cancelle
     approved = sum(r["verdict"]=="approved" for r in records)
     deep_summary = {
         "distinct_module_indicators": len({f["module"] for r in records for f in r["deep_scan"]["findings"]}),
+        "identifier_only_hits": sum(f["confidence"]=="identifier_only" for r in records for f in r["deep_scan"]["findings"]),
         "class_entries": sum(r["deep_scan"]["class_entries"] for r in records),
         "resource_entries": sum(r["deep_scan"]["resource_entries"] for r in records),
         "nested_archives": sum(r["deep_scan"]["nested_archives"] for r in records),
